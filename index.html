@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quiz da Coordenação — Modo Normal + Desafio</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #6b7280;
+    --accent: #0f62fe;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --radius: 12px;
+    --shadow: 0 6px 20px rgba(2,6,23,0.06);
+    --challenge-accent: #ff7a18;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --shadow: 0 6px 20px rgba(0,0,0,0.4);
+    --challenge-accent: #ff9a3c;
+  }
+  *{box-sizing:border-box}
+  body {
+    margin:0; font-family:Inter, system-ui, sans-serif;
+    background:var(--bg); color:var(--text);
+    display:flex; justify-content:center; padding:20px;
+    /* Transição aplicada ao body */
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+  .wrap { max-width: 900px; width: 100%; }
+  h1 { color: var(--accent); }
+  .btn { border:none; border-radius:8px; padding:8px 12px; cursor:pointer; font-weight:600; }
+  .btn.small { font-size:13px; padding:6px 10px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.warn { background: var(--challenge-accent); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .card { 
+    background:var(--card); box-shadow:var(--shadow); border-radius:12px; padding:16px; margin-bottom:16px;
+    /* Transição aplicada aos cards */
+    transition: background-color 0.4s ease, box-shadow 0.4s ease;
+  }
+  #progress { height:10px; background:#ccc3; border-radius:999px; overflow:hidden; }
+  #progress > div { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#7c3aed); transition:width .3s; }
+  .question { 
+    border:1px solid #ccc3; border-radius:10px; padding:12px; margin-bottom:10px;
+    /* Transição aplicada às caixas de pergunta */
+    transition: border-color 0.4s ease, color 0.4s ease;
+  }
+  .option { 
+    padding:10px; border-radius:8px; border:1px solid #ccc3; cursor:pointer; margin-bottom:8px;
+    /* Transição aplicada às opções */
+    transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+  }
+  .option:hover { background:#ccc2; }
+  .option.correct { background:rgba(16,185,129,0.15); border-color:rgba(16,185,129,0.4); color:var(--success); }
+  .option.incorrect { background:rgba(239,68,68,0.15); border-color:rgba(239,68,68,0.3); color:var(--danger); }
+  .explanation { display:none; font-size:14px; color:var(--muted); margin-top:6px; }
+  .shake { animation:shake .4s; border:2px solid var(--danger); }
+  @keyframes shake {
+    10%,90%{transform:translateX(-1px)}
+    20%,80%{transform:translateX(2px)}
+    30%,50%,70%{transform:translateX(-4px)}
+    40%,60%{transform:translateX(4px)}
+  }
+  #challengeArea { display:none; }
+  .timerBar { height:10px; background:#0002; border-radius:999px; overflow:hidden; margin-top:4px; }
+  .timerBar>div { height:100%; background:linear-gradient(90deg,#ff4b1f,#ff7a18); transition:width .2s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <h1>Quiz da Coordenação</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="themeToggle" class="btn small primary">🌙 Tema Escuro</button>
+      <button id="startChallenge" class="btn small warn"> Modo Desafio</button>
+      <button id="resetRecord" class="btn small ghost"> Reset Recordes</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div id="progress"><div></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px;">
+      <span><span id="answeredText">0</span>/<span id="totalText">0</span></span>
+      <span id="normalRecord"></span>
+    </div>
+  </div>
+
+  <div id="normalArea">
+    <div id="quiz"></div>
+    <div class="card" style="text-align:center;">
+      <div id="score" style="display:none;"></div>
+      <div id="message" style="display:none;margin-top:6px;"></div>
+      <div id="record" style="margin-top:8px;"></div>
+      <button id="restart" class="btn primary" style="margin-top:10px;">🔄 Reiniciar</button>
+    </div>
+  </div>
+
+  <div id="challengeArea" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><strong>Modo Desafio</strong> <div id="challengeProgress">0/15</div></div>
+      <div style="min-width:180px;">
+        <div class="timerBar"><div id="timerFill"></div></div>
+        <div id="timeText" style="text-align:right;font-weight:600;color:var(--challenge-accent)">02:00</div>
+      </div>
+    </div>
+    <div id="challengeContent" style="margin-top:10px;">
+      <div id="challengeQuestion"></div>
+      <div id="cExplanation" class="explanation"></div>
+      <div style="margin-top:10px;display:flex;justify-content:space-between;">
+        <button id="exitChallenge" class="btn ghost small">← Sair</button>
+        <button id="nextBtn" class="btn small primary" disabled>Próxima ➜</button>
+      </div>
+    </div>
+    <div id="challengeResult" style="display:none;text-align:center;margin-top:10px;">
+      <div id="challengeScore"></div>
+      <div id="challengeMsg" style="margin-top:6px;color:var(--muted);"></div>
+      <div id="challengeRecord" style="margin-top:8px;color:var(--challenge-accent);"></div>
+      <button id="retryChallenge" class="btn warn small" style="margin-top:10px;">🔁 Tentar Novamente</button>
+      <button id="backToNormal" class="btn ghost small" style="margin-top:6px;">← Voltar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- PERGUNTAS MODO NORMAL (10 QUESTÕES) ----------
+const originalQuestions = [
+  { question:"Complete a frase: 'Ele estava cansado, ___ continuou trabalhando.'",
+    options:["A) mas","B) e","C) ou","D) porque"],
+    correct:"A) mas",
+    explanation:"A conjunção 'mas' estabelece uma oposição ou contraste entre estar cansado e continuar trabalhando. É adversativa." },
+  { question:"Identifique o tipo: 'Ela correu, porém tropeçou.'",
+    options:["A) Conclusiva","B) Adversativa","C) Aditiva","D) Alternativa"],
+    correct:"B) Adversativa",
+    explanation:"A conjunção 'porém' é um conectivo que introduz uma ideia contrária ao que se espera, caracterizando uma oração coordenada adversativa." },
+  { question:"Qual o tipo de oração coordenada na frase: 'Estudou muito, mas não passou na prova.'",
+    options:["A) Aditiva","B) Adversativa","C) Alternativa","D) Conclusiva"],
+    correct:"B) Adversativa",
+    explanation:"A conjunção 'mas' indica uma oposição ou quebra de expectativa entre estudar muito e não ser aprovado, sendo adversativa." },
+  { question:"Qual frase é coordenada sindética aditiva?",
+    options:["A) Ele estudou e passou na prova","B) Estava atrasado, mas correu","C) Ora canta, ora dança","D) Não estudou, portanto falhou"],
+    correct:"A) Ele estudou e passou na prova",
+    explanation:"O conectivo 'e' soma duas ideias (estudar + passar), sendo a principal conjunção aditiva. 'Sindética' significa que há conjunção." },
+  { question:"Classifique a oração: 'Ele correu, e venceu a corrida.'",
+    options:["A) Aditiva","B) Adversativa","C) Explicativa","D) Alternativa"],
+    correct:"A) Aditiva",
+    explanation:"A conjunção 'e' adiciona a informação de vencer a corrida à ação de correr, classificando a oração como coordenada aditiva." },
+  { question:"Qual a conjunção que indica oração coordenada explicativa?",
+    options:["A) e","B) mas","C) porque","D) ou"],
+    correct:"C) porque",
+    explanation:"A conjunção 'porque' (assim como 'que' e 'pois' antes do verbo) introduz uma explicação ou justificativa para a oração anterior." },
+  { question:"Classifique: 'Não estudou, portanto não passou no teste.'",
+    options:["A) Aditiva","B) Conclusiva","C) Alternativa","D) Adversativa"],
+    correct:"B) Conclusiva",
+    explanation:"A conjunção 'portanto' (assim como 'logo' e 'por isso') introduz uma conclusão lógica derivada da primeira oração." },
+  { question:"Identifique o tipo de coordenação: 'Ora chora, ora ri.'",
+    options:["A) Alternativa","B) Conclusiva","C) Aditiva","D) Explicativa"],
+    correct:"A) Alternativa",
+    explanation:"A dupla de conjunções 'ora... ora' indica a alternância de estados ou ações, sendo coordenada alternativa." },
+  { question:"Qual conjunção indica coordenação alternativa?",
+    options:["A) e","B) ora… ora","C) mas","D) portanto"],
+    correct:"B) ora… ora",
+    explanation:"A expressão 'ora... ora' (ou 'ou... ou') é a marca das orações coordenadas alternativas, indicando uma escolha ou alternância." },
+  { question:"Qual a frase apresenta coordenação assindética?",
+    options:["A) Estudou muito e passou na prova","B) Ele chegou, falou e saiu","C) Levantou-se, pegou o caderno, foi embora","D) Queria sair, mas estava chovendo"],
+    correct:"C) Levantou-se, pegou o caderno, foi embora",
+    explanation:"As orações são ligadas apenas por vírgulas, sem a presença de conjunções (síndeto), caracterizando a coordenação assindética." }
+];
+
+/* Perguntas modo desafio com pontuação dinâmica (10 QUESTÕES) */
+const challengeQuestions = [
+  // 10 PERGUNTAS INICIAIS
+  {question:"(Fácil) 'Ele estudou bastante e conseguiu o emprego.'",options:["A) Adversativa","B) Aditiva","C) Conclusiva","D) Alternativa"],correct:"B) Aditiva",explanation:"'E' soma ações.",difficulty:"fácil"},
+  {question:"(Fácil) 'Não treinou, mas venceu a corrida.'",options:["A) Aditivo","B) Explicativo","C) Adversativo","D) Conclusivo"],correct:"C) Adversativo",explanation:"'Mas' expressa contraste.",difficulty:"fácil"},
+  {question:"(Médio) 'Chegou atrasado, portanto perdeu a reunião.'",options:["A) Aditiva","B) Conclusiva","C) Explicativa","D) Alternativa"],correct:"B) Conclusiva",explanation:"'Portanto' indica conclusão.",difficulty:"médio"},
+  {question:"(Médio) 'Fique quieto, que todos estão concentrados.'",options:["A) Explicativa","B) Aditiva","C) Adversativa","D) Alternativa"],correct:"A) Explicativa",explanation:"'Que' introduz justificativa.",difficulty:"médio"},
+  {question:"(Médio) 'Ora canta, ora chora.'",options:["A) Alternativa","B) Aditiva","C) Conclusiva","D) Explicativa"],correct:"A) Alternativa",explanation:"Alternância — alternativa.",difficulty:"médio"},
+  {question:"(Médio) 'Estava cansado; contudo, continuou estudando.'",options:["A) Aditiva","B) Conclusiva","C) Adversativa","D) Explicativa"],correct:"C) Adversativa",explanation:"'Contudo' expressa oposição.",difficulty:"médio"},
+  {question:"(Difícil) 'Não só aprendeu como também ensinou.'",options:["A) Aditiva","B) Adversativa","C) Explicativa","D) Conclusiva"],correct:"A) Aditiva",explanation:"'Não só... como também' adiciona ideias.",difficulty:"difícil"},
+  {question:"(Difícil) 'Correu, porém chegou atrasado.'",options:["A) Aditivo","B) Adversativo","C) Explicativo","D) Alternativo"],correct:"B) Adversativo",explanation:"'Porém' expressa contraste.",difficulty:"difícil"},
+  {question:"(Difícil) 'Estude, pois o exame será difícil.'",options:["A) Conclusiva","B) Explicativa","C) Alternativa","D) Adversativa"],correct:"B) Explicativa",explanation:"'Pois' justifica ação anterior.",difficulty:"difícil"},
+  {question:"(Desafio) 'Não apenas falava bem, mas também convencia.'",options:["A) Adversativa","B) Aditiva","C) Explicativa","D) Conclusiva"],correct:"B) Aditiva",explanation:"'Não apenas... mas também' reforça adição.",difficulty:"desafio"},
+  ];
+
+const quiz=document.getElementById("quiz");
+const answeredText=document.getElementById("answeredText");
+const totalText=document.getElementById("totalText");
+const progressFill=document.querySelector("#progress>div");
+const scoreBox=document.getElementById("score");
+const msg=document.getElementById("message");
+const record=document.getElementById("record");
+const normalRecord=document.getElementById("normalRecord");
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+function getRecord(k){return parseInt(localStorage.getItem(k)||"0",10);}
+function setRecord(k,v){localStorage.setItem(k,String(v));}
+function updateRecord(){normalRecord.textContent="🏆 Recorde: "+(getRecord("quiz_record")||0)+"/"+originalQuestions.length;}
+
+/* --------- Modo Normal --------- */
+function renderNormal(){
+  quiz.innerHTML=""; let answered=0,score=0;
+  const qs=[...originalQuestions]; 
+  shuffle(qs);
+  totalText.textContent=qs.length;
+  qs.forEach((q,i)=>{
+    // Lógica para embaralhar opções dentro da pergunta
+    let optionsToRender = q.options.map(opt => ({ text: opt, correct: opt === q.correct }));
+    shuffle(optionsToRender);
+
+    const div=document.createElement("div");div.className="question";
+    div.innerHTML=`<div class='q-title'>${i+1}. ${q.question}</div>`;
+    const opts=document.createElement("div");
+    
+    optionsToRender.forEach(optInfo=>{
+      const b=document.createElement("div");b.className="option";b.textContent=optInfo.text;
+      b.onclick=()=>{
+        if(div.querySelector(".correct"))return;
+        
+        // Desabilitar todas as opções após o clique
+        div.querySelectorAll(".option").forEach(o => o.style.pointerEvents = "none");
+        
+        answered++;answeredText.textContent=answered;progressFill.style.width=(answered/qs.length*100)+"%";
+        const exp=div.querySelector(".explanation");exp.style.display="block";
+        
+        if(optInfo.correct){
+            b.classList.add("correct");score++;exp.textContent="✅ Correto. "+q.explanation;
+        }
+        else{
+            b.classList.add("incorrect");
+            div.classList.add("shake");
+            setTimeout(()=>div.classList.remove("shake"),400);
+            
+            // Destacar a resposta correta mesmo no erro
+            div.querySelectorAll(".option").forEach(o=>{
+                if(o.textContent===q.correct)o.classList.add("correct");
+            });
+            exp.textContent=`❌ Incorreto. A resposta correta é ${q.correct}. ${q.explanation}`;
+        }
+        
+        if(answered===qs.length){
+            scoreBox.style.display="block";
+            msg.style.display="block";
+            scoreBox.textContent=`Você acertou ${score}/${qs.length}`;
+            if(score>getRecord("quiz_record"))setRecord("quiz_record",score);
+            updateRecord();
+        }
+      };
+      opts.appendChild(b);
+    });
+    const exp=document.createElement("div");exp.className="explanation";
+    div.appendChild(opts);div.appendChild(exp);quiz.appendChild(div);
+  });
+}
+renderNormal();updateRecord();
+document.getElementById("restart").onclick=()=>{renderNormal();progressFill.style.width="0%";answeredText.textContent="0";};
+
+/* --------- Tema --------- */
+const themeToggle=document.getElementById("themeToggle");
+function applyTheme(t){document.documentElement.setAttribute("data-theme",t);localStorage.setItem("theme",t);themeToggle.textContent=t==="dark"?"☀️ Tema Claro":"🌙 Tema Escuro";}
+themeToggle.onclick=()=>applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark");
+applyTheme(localStorage.getItem("theme")||"light");
+
+/* --------- Reset Record --------- */
+document.getElementById("resetRecord").onclick=()=>{localStorage.clear();alert("Recordes resetados.");updateRecord();};
+
+/* --------- Modo Desafio --------- */
+const normalArea=document.getElementById("normalArea"),challengeArea=document.getElementById("challengeArea");
+const cQuestion=document.getElementById("challengeQuestion"),cExplanation=document.getElementById("cExplanation"),timerFill=document.getElementById("timerFill"),timeText=document.getElementById("timeText"),challengeProgress=document.getElementById("challengeProgress");
+const nextBtn=document.getElementById("nextBtn"),exitChallenge=document.getElementById("exitChallenge"),challengeResult=document.getElementById("challengeResult"),retryChallenge=document.getElementById("retryChallenge"),backToNormal=document.getElementById("backToNormal");
+// Tempo inicial alterado para 120 segundos (2 minutos)
+let cIndex=0,cScore=0,cPoints=0,remaining=120,timer=null;
+
+function diffPoints(d){return d==="fácil"?1:d==="médio"?2:3;}
+
+function startChallenge(){
+  normalArea.style.display="none";challengeArea.style.display="block";challengeResult.style.display="none";document.getElementById("challengeContent").style.display="block";
+  cIndex=0;cScore=0;cPoints=0;remaining=120; // Resetando para 120 segundos
+  shuffle(challengeQuestions);renderChallenge();updateTimer();if(timer)clearInterval(timer);
+  timer=setInterval(()=>{remaining--;updateTimer();if(remaining<=0)endChallenge();},1000);
+}
+document.getElementById("startChallenge").onclick=startChallenge;
+
+function renderChallenge(){
+  const q=challengeQuestions[cIndex];cQuestion.innerHTML=`<strong>${cIndex+1}. ${q.question}</strong>`;cExplanation.style.display="none";cExplanation.textContent="";
+  cQuestion.querySelectorAll(".option").forEach(o=>o.remove());
+  const opts=document.createElement("div");
+  
+  // Lógica para embaralhar opções dentro do modo desafio
+  let challengeOptionsToRender = q.options.map(opt => ({ text: opt, correct: opt === q.correct }));
+  shuffle(challengeOptionsToRender);
+
+  challengeOptionsToRender.forEach(optInfo=>{
+    const b=document.createElement("div");b.className="option";b.textContent=optInfo.text;
+    b.onclick=()=>{
+      if(opts.querySelector(".correct"))return;
+      opts.querySelectorAll(".option").forEach(o => o.style.pointerEvents = "none");
+      
+      if(optInfo.correct){
+        b.classList.add("correct");cExplanation.textContent="✅ Correto. "+q.explanation;cScore++;cPoints+=diffPoints(q.difficulty);
+      }
+      else{
+        b.classList.add("incorrect");document.getElementById("challengeQuestion").classList.add("shake");
+        setTimeout(()=>document.getElementById("challengeQuestion").classList.remove("shake"),400);
+        
+        opts.querySelectorAll(".option").forEach(o=>{if(o.textContent===q.correct)o.classList.add("correct");});
+        cExplanation.innerHTML=`❌ Incorreto. Correta: ${q.correct}. ${q.explanation}`;
+      }
+      cExplanation.style.display="block";nextBtn.disabled=false;
+    };
+    opts.appendChild(b);
+  });
+  cQuestion.appendChild(opts);challengeProgress.textContent=`${cIndex+1}/${challengeQuestions.length}`;nextBtn.disabled=true;
+}
+function updateTimer(){
+    const m=Math.floor(remaining/60),s=remaining%60;
+    timeText.textContent=`${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    // Total de tempo usado para a barra de progresso alterado para 120
+    timerFill.style.width=(remaining/120*100)+"%";
+}
+nextBtn.onclick=()=>{if(cIndex===challengeQuestions.length-1)endChallenge();else{cIndex++;renderChallenge();}};
+function endChallenge(){
+    clearInterval(timer);
+    document.getElementById("challengeContent").style.display="none";
+    challengeResult.style.display="block";
+    // Atualizado para mostrar o total de questões do desafio (15)
+    document.getElementById("challengeScore").innerHTML=`🎯 Acertos: ${cScore}/${challengeQuestions.length}<br>💥 Pontos: ${cPoints}`;
+    const prev=getRecord("quiz_challenge_record")||0;
+    if(cPoints>prev)setRecord("quiz_challenge_record",cPoints);
+    document.getElementById("challengeRecord").textContent="🏆 Recorde: "+(getRecord("quiz_challenge_record")||0)+" pts";
+}
+retryChallenge.onclick=startChallenge;backToNormal.onclick=()=>{challengeArea.style.display="none";normalArea.style.display="block";};exitChallenge.onclick=()=>{if(confirm("Sair do desafio?")){clearInterval(timer);challengeArea.style.display="none";normalArea.style.display="block";}};
+</script>
+</body>
+</html>
